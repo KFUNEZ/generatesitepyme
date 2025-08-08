@@ -36,7 +36,6 @@ def generate_html_pyme(pyme):
                 Body=output_template
             )
 
-if __name__ == '__main__':
-    print_hi('KSOFT: hoy si conectado al AWS')
-    generate_html_pyme("KSOFT")
-
+def lambda_handler(event, context):
+    pyme = event.get("pyme", "KSOFT")  # valor por defecto
+    return generate_html_pyme(pyme)
