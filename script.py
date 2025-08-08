@@ -6,7 +6,7 @@ def print_hi(name):
     print(f'Hola {name}')
 
 
-def generate_html_pyme(pyme):
+def generate_html(pyme):
     s3 = boto3.resource('s3')
     name_bucket = "pruebacapstone-default"
     bucket = s3.Bucket(name_bucket)
@@ -38,4 +38,4 @@ def generate_html_pyme(pyme):
 
 def lambda_handler(event, context):
     pyme = event.get("pyme", "KSOFT")  # valor por defecto
-    return generate_html_pyme(pyme)
+    return generate_html(pyme)
