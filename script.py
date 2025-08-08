@@ -8,7 +8,7 @@ def print_hi(name):
 
 def generate_html_pyme(pyme):
     s3 = boto3.resource('s3')
-    name_bucket = "pruebacapstone"
+    name_bucket = "pruebacapstone-default"
     bucket = s3.Bucket(name_bucket)
 
     s3_template_dir = "site/template/index.jinja"
