@@ -10,23 +10,15 @@ from Models.GenerateRequest import GenerateRequest
 
 def lambda_handler(event, context):
 
-    company_name = event.get("company_name", "RevivalStreetwear")
-    companyPrimaryColor = event.get("primary_color", "#1e1e1e")
-    accent_color = event.get("accent_color", "#f5f5f5")
-    company_description = event.get(
-        "company_description",
-        "Revival Streetwear is a contemporary fashion brand blending urban style with cultural storytelling..."
-    )
+    websiteCreationRequestId = event.get("WebsiteCreationRequestId", "74417b3e-2b97-408f-9268-bc9f9dbba376")
 
+    # Fetch company information from DynamoDB
 
-    generateRequest = GenerateRequest(
-        companyName=company_name,
-        companyDescription=company_description, 
-        companyPrimaryColor=companyPrimaryColor,
-        companyAccentColor=accent_color)
+    company_info = get_CompanyInfoFromDynamoDb(websiteCreationRequestId)
+    company_obj = GenerateRequest.from_dict(json.loads(company_info))
 
     # Call the function to generate HTML
-    response = generate_html(generateRequest)
+    response = generate_html(company_obj)
     return {
         "statusCode": 200,
         "body": json.dumps({
@@ -48,7 +40,7 @@ def generate_html(generateRequest: GenerateRequest):
 
     # Call Bedrock with MCP S3 tool
     response = bedrock_client.converse(
-        modelId="anthropic.claude-3-sonnet-20240229-v1:0",
+        modelId="amazon.nova-lite-v1:0",
         messages=[
             {
                 "role": "user",
@@ -65,3 +57,20 @@ def generate_html(generateRequest: GenerateRequest):
         "statusCode": 200,
         "body": json.dumps({"html": model_output})
     }
+
+def get_CompanyInfoFromDynamoDb(requestId: str):
+
+    dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+    table = dynamodb.Table('WebsitesCreationRequests')
+    
+    try:
+        response = table.get_item(Key={'WebsiteCreationRequestId': requestId})
+        if 'Item' in response:
+            return json.dumps(response['Item'])
+        else:
+            return None
+        
+        
+    except botocore.exceptions.ClientError as e:
+        print(f"Error fetching data from DynamoDB: {e.response['Error']['Message']}")
+        return None
