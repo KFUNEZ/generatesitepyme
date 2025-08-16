@@ -21,9 +21,9 @@ def groq(prompt: str) -> str:
 
 def generate_pyme_html(data: str, pyme: str) -> str:
     s3 = boto3.resource('s3')
-    name_bucket = "pruebacapstone"
-    s3_generate_dir = "site/generate/" + pyme + "/index.html"
-    s3.Object(name_bucket, s3_generate_dir).put(
+    NAME_BUCKET = "pruebacapstone"
+    S3_GENERATE_DIR = "site/generate/" + pyme + "/index.html"
+    s3.Object(NAME_BUCKET, S3_GENERATE_DIR).put(
         Body=data,
         ContentType='text/html'
     )
