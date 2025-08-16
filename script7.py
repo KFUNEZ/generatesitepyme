@@ -33,8 +33,8 @@ def lambda_handler(event, context):
     body = json.loads(event['body'])
     prompt = body['prompt']
     pyme = body['pyme']
-    respuesta=groq(prompt)
-    generate_pyme_html(respuesta,pyme)
+    response=groq(prompt)
+    generate_pyme_html(response,pyme)
     return {
         'statusCode': 200,
         'headers': "",
