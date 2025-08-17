@@ -2,7 +2,7 @@ import boto3
 from jinja2 import Template
 
 def print_hi(name):
-    print(f'Hallo {name}')
+    print(f'Hallo nochmal     {name}')
 
 
 def generate_html_pyme(pyme):
