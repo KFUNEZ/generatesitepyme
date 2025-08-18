@@ -1,42 +1,104 @@
-
 import boto3
-from jinja2 import Template
+import botocore.config
+import json
+from datetime import datetime
+from Models.GenerateRequest import GenerateRequest
 
-def print_hi(name):
-    print(f'Hola {name}')
 
 
-def generate_html_pyme(pyme):
+
+
+def lambda_handler(event, context):
+
+    websiteCreationRequestId = event.get("WebsiteCreationRequestId", "74417b3e-2b97-408f-9268-bc9f9dbba376")
+    # Fetch company information from DynamoDB
+    company_info = get_company_info_from_dynamodb(websiteCreationRequestId)
+    company_obj = GenerateRequest.from_dict(json.loads(company_info))
+    # Call the function to generate HTML
+    response = generate_html(company_obj)
+
+    return {
+        "statusCode": 200,
+        "body": json.dumps({
+            "message": "HTML generation initiated successfully.",
+            "html": response["body"]
+        })
+    }
+
+
+def generate_html(generateRequest: GenerateRequest):
+
+    bedrock_client = boto3.client("bedrock-runtime", region_name="us-east-1")
+
+    prompt = f"""Create an innovative static HTML page that showcases the **{generateRequest.companyName}** brand. Incorporate the following elements:
+    1. **Design & Colors**: Match the primary color **{generateRequest.companyPrimaryColor}** and accent color **{generateRequest.companyAccentColor}** from the provided images.
+    2. **Images**: Including provided images for **{generateRequest.companyName}**.
+    3. **Company Description**: {generateRequest.companyDescription}
+    4. **Animations & Transitions**: Add smooth transitions and simple animations to make the page engaging and dynamic.
+    5. **Layout**: Ensure the layout is visually appealing, responsive, and highlights both the logo and product image.
+    6. **Contact Information**: Include the following contact details: {', '.join(generateRequest.contact)}.
+    """
+
+    # Call Bedrock with MCP S3 tool
+    response = bedrock_client.converse(
+        modelId="amazon.nova-lite-v1:0",
+        messages=[
+            {
+                "role": "user",
+                "content": [{"text": prompt}]
+            }
+        ],
+        inferenceConfig={"maxTokens": 512, "temperature": 0.5, "topP": 0.9},
+    )
+
+    # Extract model output
+    model_output = response["output"][0]["content"][0]["text"]
+
+    return {
+        "statusCode": 200,
+        "body": json.dumps({"html": model_output})
+    }
+
+def get_company_info_from_dynamodb(requestId: str):
+
+    dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
+    table = dynamodb.Table('WebsitesCreationRequests')
+    
+    try:
+        response = table.get_item(Key={'WebsiteCreationRequestId': requestId})
+        if 'Item' in response:
+            return json.dumps(response['Item'])
+        else:
+            return None
+        
+        
+    except botocore.exceptions.ClientError as e:
+        print(f"Error fetching data from DynamoDB: {e.response['Error']['Message']}")
+        return None
+
+def store_generate_html_to_s3(data: str, pyme: str) -> str:
     s3 = boto3.resource('s3')
-    name_bucket = "pruebacapstone"
-    bucket = s3.Bucket(name_bucket)
-
-    s3_template_dir = "site/template/index.jinja"
-    s3_generate_dir = "site/generate/"+pyme+"/index.html"
-
-    pymes = [
-        {"url": "/capstoneCRCH/pyme/189", "name": "189-KSOFT"},
-        {"url": "/capstoneCRCH/pyme/190", "name": "190-ELIECER"},
-        {"url": "/capstoneCRCH/pyme/191", "name": "191-FABIAN"},
-        {"url": "/capstoneCRCH/pyme/192", "name": "192-EWALD"},
-        {"url": "/capstoneCRCH/pyme/193", "name": "193-SARA"}
-    ]
+    bucketName = "generalUserSitesBuckets"
+    s3Directory = "generates/" + pyme + "/index.html"
+    s3.Object(bucketName, s3Directory).put(
+        Body=data,
+        ContentType='text/html'
+    )
 
 
 
-    for obj in bucket.objects.all():
-        key = obj.key
-        if key==s3_template_dir:
-            data = obj.get()['Body'].read().decode('utf-8')
-            template = Template(data)
-            output_template = template.render(pymes=pymes, total=len(pymes))
-            print(output_template)
+def get_CompanyImageInBase64(generateRequest: GenerateRequest) -> str:
+    s3 = boto3.client('s3')
+    bucket_name = "generalUserSitesBuckets"
 
-            s3.Object(name_bucket, s3_generate_dir).put(
-                Body=output_template
-            )
-
-if __name__ == '__main__':
-    print_hi('KSOFT: hoy si conectado al AWS')
-    generate_html_pyme("KSOFT")
-
+    for image in generateRequest.imagesName:
+        if not image:
+            continue
+        image_key = f"/uploadImages/{generateRequest.companyName}/{image}"
+        try:
+            response = s3.get_object(Bucket=bucket_name, Key=image_key)
+            image_data = response['Body'].read()
+            generateRequest.imagesData.append(image_data.decode('utf-8'))
+        except botocore.exceptions.ClientError as e:
+            print(f"Error fetching image from S3: {e.response['Error']['Message']}")
+            return None
