@@ -3,6 +3,7 @@ import botocore.config
 import json
 from datetime import datetime
 from Models.GenerateRequest import GenerateRequest
+from pathlib import Path
 
 
 
@@ -10,21 +11,16 @@ from Models.GenerateRequest import GenerateRequest
 
 def lambda_handler(event, context):
 
-    websiteCreationRequestId = event.get("WebsiteCreationRequestId", "74417b3e-2b97-408f-9268-bc9f9dbba376")
+    websiteCreationRequestId = event["WebsiteCreationRequestId"]
     # Fetch company information from DynamoDB
     company_info = get_company_info_from_dynamodb(websiteCreationRequestId)
     company_obj = GenerateRequest.from_dict(json.loads(company_info))
+    
+    get_CompanyImageInBase64(company_obj)
+    
+
     # Call the function to generate HTML
     response = generate_html(company_obj)
-
-    return {
-        "statusCode": 200,
-        "body": json.dumps({
-            "message": "HTML generation initiated successfully.",
-            "html": response["body"]
-        })
-    }
-
 
 def generate_html(generateRequest: GenerateRequest):
 
@@ -35,9 +31,15 @@ def generate_html(generateRequest: GenerateRequest):
     2. **Images**: Including provided images for **{generateRequest.companyName}**.
     3. **Company Description**: {generateRequest.companyDescription}
     4. **Animations & Transitions**: Add smooth transitions and simple animations to make the page engaging and dynamic.
-    5. **Layout**: Ensure the layout is visually appealing, responsive, and highlights both the logo and product image.
+    5. **Layout**: Ensure the layout is visually appealing, responsive, and highlights both the logo and product image create a carrusel with images we are adding to the request and use their s3 url.
     6. **Contact Information**: Include the following contact details: {', '.join(generateRequest.contact)}.
     """
+
+    content = [
+        {"text": prompt}
+    ]
+    for image in generateRequest.imagesData:
+        content.append(image)
 
     # Call Bedrock with MCP S3 tool
     response = bedrock_client.converse(
@@ -45,27 +47,26 @@ def generate_html(generateRequest: GenerateRequest):
         messages=[
             {
                 "role": "user",
-                "content": [{"text": prompt}]
+                "content": content
             }
         ],
-        inferenceConfig={"maxTokens": 512, "temperature": 0.5, "topP": 0.9},
+        inferenceConfig={"maxTokens": 800, "temperature": 0.5, "topP": 0.9},
     )
-
-    # Extract model output
-    model_output = response["output"][0]["content"][0]["text"]
-
+    
+    response = response["output"]["message"]["content"][0]
+    print(response)
     return {
         "statusCode": 200,
-        "body": json.dumps({"html": model_output})
+        "body": response
     }
 
 def get_company_info_from_dynamodb(requestId: str):
 
     dynamodb = boto3.resource('dynamodb', region_name='us-east-1')
-    table = dynamodb.Table('WebsitesCreationRequests')
+    table = dynamodb.Table('SitesCreationRequests')
     
     try:
-        response = table.get_item(Key={'WebsiteCreationRequestId': requestId})
+        response = table.get_item(Key={'SiteCreationRequestId': requestId})
         if 'Item' in response:
             return json.dumps(response['Item'])
         else:
@@ -78,7 +79,7 @@ def get_company_info_from_dynamodb(requestId: str):
 
 def store_generate_html_to_s3(data: str, pyme: str) -> str:
     s3 = boto3.resource('s3')
-    bucketName = "generalUserSitesBuckets"
+    bucketName = "generalbucketsitegenerators"
     s3Directory = "generates/" + pyme + "/index.html"
     s3.Object(bucketName, s3Directory).put(
         Body=data,
@@ -87,18 +88,32 @@ def store_generate_html_to_s3(data: str, pyme: str) -> str:
 
 
 
-def get_CompanyImageInBase64(generateRequest: GenerateRequest) -> str:
+def get_CompanyImageInBase64(generateRequest: GenerateRequest) -> list:
     s3 = boto3.client('s3')
-    bucket_name = "generalUserSitesBuckets"
+    bucket_name = "generalbucketsitegenerators"
+    images = []
 
     for image in generateRequest.imagesName:
         if not image:
             continue
-        image_key = f"/uploadImages/{generateRequest.companyName}/{image}"
+        image_key = f"{generateRequest.companyName.lower().replace(" ", "")}/{image.lower()}"
         try:
             response = s3.get_object(Bucket=bucket_name, Key=image_key)
             image_data = response['Body'].read()
-            generateRequest.imagesData.append(image_data.decode('utf-8'))
+            images.append(
+                {
+                    "image":{
+                        "format": "jpeg",
+                        'source': {
+                            "s3Location": {
+                                "uri": f"s3://{bucket_name}/{image_key}",
+                                "bucketOwner": "515966538406"
+                                } 
+                            }
+                        } 
+                }
+            )
         except botocore.exceptions.ClientError as e:
             print(f"Error fetching image from S3: {e.response['Error']['Message']}")
             return None
+    generateRequest.imagesData = images
