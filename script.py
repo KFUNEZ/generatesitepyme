@@ -4,6 +4,7 @@ import json
 from datetime import datetime
 from Models.GenerateRequest import GenerateRequest
 from pathlib import Path
+import re
 
 
 
@@ -54,7 +55,15 @@ def generate_html(generateRequest: GenerateRequest):
     )
     
     response = response["output"]["message"]["content"][0]
-    print(response)
+
+    raw_text = response['text']
+    # Remove the ```html and ending ```
+    clean_html = raw_text.replace('```html\\n', '').replace('```', '')
+
+    # Replace escaped newlines and backslashes
+    clean_html = clean_html.encode().decode('unicode_escape')
+        
+    store_generate_html_to_s3(clean_html, generateRequest.companyName.lower().replace(" ", ""))
     return {
         "statusCode": 200,
         "body": response
@@ -77,10 +86,10 @@ def get_company_info_from_dynamodb(requestId: str):
         print(f"Error fetching data from DynamoDB: {e.response['Error']['Message']}")
         return None
 
-def store_generate_html_to_s3(data: str, pyme: str) -> str:
+def store_generate_html_to_s3(data: str, companyName: str) -> str:
     s3 = boto3.resource('s3')
     bucketName = "generalbucketsitegenerators"
-    s3Directory = "generates/" + pyme + "/index.html"
+    s3Directory = "generates/" + companyName + "/index.html"
     s3.Object(bucketName, s3Directory).put(
         Body=data,
         ContentType='text/html'
