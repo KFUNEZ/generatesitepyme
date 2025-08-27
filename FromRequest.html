@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Company Record</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-6">
+    <div class="w-full max-w-2xl bg-white shadow-lg rounded-2xl p-6 mx-auto">
+        <h2 class="text-2xl font-bold mb-4">Create Company Record</h2>
+        <form id="companyForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium">Site Creation Request ID</label>
+                <input type="text" id="SiteCreationRequestId" name="SiteCreationRequestId" class="mt-1 block w-full border rounded-lg px-3 py-2" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Company Name</label>
+                <input type="text" id="CompanyName" name="CompanyName" class="mt-1 block w-full border rounded-lg px-3 py-2" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Owner</label>
+                <input type="text" id="CompanyOwner" name="CompanyOwner" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Primary Color</label>
+                <input type="text" id="CompanyPrimaryColor" name="CompanyPrimaryColor" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Accent Color</label>
+                <input type="text" id="CompanyAccentColor" name="CompanyAccentColor" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Description</label>
+                <textarea id="CompanyDescription" name="CompanyDescription" rows="3" class="mt-1 block w-full border rounded-lg px-3 py-2"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Contacts (comma separated)</label>
+                <input type="text" id="Contact" name="Contact" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Upload Images (multiple)</label>
+                <input type="file" id="Images" name="Images" class="mt-1 block w-full border rounded-lg px-3 py-2" multiple>
+            </div>
+            <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">Submit</button>
+        </form>
+    </div>
+
+    <script>document.getElementById('companyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = new FormData();
+            const jsonObject = {
+                SiteCreationRequestId: { S: document.getElementById('SiteCreationRequestId').value },
+                CompanyName: { S: document.getElementById('CompanyName').value },
+                CompanyOwner: { S: document.getElementById('CompanyOwner').value },
+                CompanyPrimaryColor: { S: document.getElementById('CompanyPrimaryColor').value },
+                CompanyAccentColor: { S: document.getElementById('CompanyAccentColor').value },
+                CompanyDescription: { S: document.getElementById('CompanyDescription').value },
+                Contact: {
+                    L: document.getElementById('Contact').value.split(',').map(v => ({ S: v.trim() }))
+                },
+                Images: { L: [] }
+            };
+
+            const files = document.getElementById('Images').files;
+            for (let i = 0; i < files.length; i++) {
+                formData.append('Images', files[i]);
+                jsonObject.Images.L.push({ S: files[i].name });
+            }
+
+            formData.append('metadata', JSON.stringify(jsonObject));
+
+            await fetch('', {
+                method: 'POST',
+                body: formData
+            });
+
+            alert('Form submitted with JSON + multiple images!');
+        });</script>
+</body>
+</html>
