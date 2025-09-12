@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Company Record</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-6">
+    <div class="w-full max-w-2xl bg-white shadow-lg rounded-2xl p-6 mx-auto">
+        <h2 class="text-2xl font-bold mb-4">Create Company Record</h2>
+        <form id="companyForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium">Site Creation Request ID</label>
+                <input type="text" id="SiteCreationRequestId" name="SiteCreationRequestId" class="mt-1 block w-full border rounded-lg px-3 py-2" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Company Name</label>
+                <input type="text" id="CompanyName" name="CompanyName" class="mt-1 block w-full border rounded-lg px-3 py-2" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Owner</label>
+                <input type="text" id="CompanyOwner" name="CompanyOwner" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Primary Color</label>
+                <input type="text" id="CompanyPrimaryColor" name="CompanyPrimaryColor" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Accent Color</label>
+                <input type="text" id="CompanyAccentColor" name="CompanyAccentColor" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Description</label>
+                <textarea id="CompanyDescription" name="CompanyDescription" rows="3" class="mt-1 block w-full border rounded-lg px-3 py-2"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Contacts (comma separated)</label>
+                <input type="text" id="Contact" name="Contact" class="mt-1 block w-full border rounded-lg px-3 py-2">
+            </div>
+            <div>
+                <label class="block text-sm font-medium">Upload Images (multiple)</label>
+                <input type="file" id="Images" name="Images" class="mt-1 block w-full border rounded-lg px-3 py-2" multiple>
+            </div>
+            <button type="submit" class="bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700">Submit</button>
+        </form>
+    </div>
+
+    <script>
+			const imageUpload = document.getElementById('Images');        
+			// Define las dimensiones deseadas y la calidad de la imagen de salida
+			const MAX_WIDTH = 800;
+			const MAX_HEIGHT = 600;
+			const QUALITY = 0.8;
+			// Array para almacenar los archivos redimensionados listos para enviar
+			let resizedImageFiles = [];
+			
+			document.getElementById('companyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = new FormData();
+            const jsonObject = {
+                SiteCreationRequestId: { S: document.getElementById('SiteCreationRequestId').value },
+                CompanyName: { S: document.getElementById('CompanyName').value },
+                CompanyOwner: { S: document.getElementById('CompanyOwner').value },
+                CompanyPrimaryColor: { S: document.getElementById('CompanyPrimaryColor').value },
+                CompanyAccentColor: { S: document.getElementById('CompanyAccentColor').value },
+                CompanyDescription: { S: document.getElementById('CompanyDescription').value },
+                Contact: {
+                    L: document.getElementById('Contact').value.split(',').map(v => ({ S: v.trim() }))
+                },
+                Images: { L: [] }
+            };
+
+            resizedImageFiles.forEach((file, index) => {
+				console.log(`Imagen ${index + 1}: Nombre: ${file.name}, Tipo: ${file.type}, Tamaño: ${file.size} bytes`);
+				formData.append('Images', file);
+				jsonObject.Images.L.push({ S: file.name });
+			});
+            //const files = document.getElementById('Images').files;
+            //for (let i = 0; i < files.length; i++) {
+                //formData.append('Images', files[i]);
+                //jsonObject.Images.L.push({ S: files[i].name });
+            //}
+
+            formData.append('metadata', JSON.stringify(jsonObject));
+			//console.log(JSON.stringify(jsonObject))	
+			const obj   = Object.fromEntries(formData.entries());
+			console.log('Objeto JS:', obj);
+            //await fetch('', {
+                //method: 'POST',
+                //body: formData
+            //});
+
+            alert('Form submitted with JSON + multiple images!');
+        });
+		
+
+        imageUpload.addEventListener('change', async (event) => {
+            
+            resizedImageFiles = [];
+            
+            const files = event.target.files;
+            if (files.length === 0) {
+				console.warn(`No hay imágenes`);
+                return;
+            }
+
+
+            // Usamos un contador para saber cuándo todas las imágenes han sido procesadas
+            let processedCount = 0;
+
+            for (const file of files) {
+                if (!file.type.startsWith('image/')) {
+                    console.warn(`Saltando archivo no-imagen: ${file.name}`);
+                    processedCount++;
+                    continue;
+                }
+
+                const reader = new FileReader();
+                reader.onload = async (e) => {
+                    const img = new Image();
+                    img.onload = async () => {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+
+                        // Calcular nuevas dimensiones manteniendo la proporción
+                        if (width > MAX_WIDTH || height > MAX_HEIGHT) {
+                            const aspectRatio = width / height;
+                            if (width > MAX_WIDTH) {
+                                width = MAX_WIDTH;
+                                height = width / aspectRatio;
+                            }
+                            if (height > MAX_HEIGHT) {
+                                height = MAX_HEIGHT;
+                                width = height * aspectRatio;
+                            }
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        // Obtener la imagen redimensionada como Blob
+                        canvas.toBlob((blob) => {
+                            const resizedFile = new File([blob], file.name, {
+                                type: 'image/jpeg',
+                                lastModified: Date.now()
+                            });
+                            resizedImageFiles.push(resizedFile);
+                            
+
+                            processedCount++;
+                            if (processedCount === files.length) {
+                                console.log('Todas las imágenes han sido redimensionadas y están listas para enviar.');
+                            }
+                        }, 'image/jpeg', QUALITY);
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+
+        window.addEventListener('beforeunload', () => {
+            resizedImageFiles.forEach(file => {
+                if (file && file.src) URL.revokeObjectURL(file.src);
+            });
+        });</script>
+</body>
+</html>
