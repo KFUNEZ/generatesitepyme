@@ -10,7 +10,7 @@ phases:
 
   build:
     commands:
-      - cp *.py final_package/      
+      - find . -maxdepth 1 -name "*.py" -exec cp {} final_package/ \;
       - cp -r Models final_package/      
       #- zip -r ../generate_html_pyme.zip .
 
