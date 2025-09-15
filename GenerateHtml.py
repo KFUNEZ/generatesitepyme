@@ -46,7 +46,7 @@ def generate_html(generateRequest: GenerateRequest):
     15. Consider the input prompt text in {generateRequest.company_prompt}
     16. DO NOT INCLUDE IMAGES YET, JUST THE HTML AND JAVASCRIPT CODE TO MAKE IT WORK.    
     17. Make sure the carrousel is responsive and works well on mobile devices. and images are centered and ajusted to size of the images
-
+    18. Include the trademark "Emprendedoor"on the footer of the generated HTML
     """
 
     content = [
