@@ -1,0 +1,20 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.13
+    commands:
+      - pip install --upgrade pip
+      - pip install jinja2 -t final_package
+
+  build:
+    commands:
+      - cp *.py final_package/      
+      - cp -r Models final_package/      
+      #- zip -r ../generate_html_pyme.zip .
+
+artifacts:
+  base-directory: final_package
+  files:    
+    - ./**/*
